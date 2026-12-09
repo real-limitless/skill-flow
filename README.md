@@ -131,6 +131,12 @@ Accounts are **local to this skill-flow instance** (not shared with mcp-flow, an
 - HTTP `/mcp` is never unauthenticated. Stdio `serve` remains process-trust (no web login).
 - Control DB: `$SKILL_FLOW_HOME/control.sqlite` (or `SKILL_FLOW_DB_PATH`). Catalog JSON and disk installs are unchanged.
 
+### Skills over MCP (SEP-2640)
+
+The same MCP server advertises the `io.modelcontextprotocol/skills` extension (`directoryRead: true`) plus the `resources` capability. Harnesses that speak [SEP-2640](https://modelcontextprotocol.io/seps/2640-skills-extension) call `skills/list` and `skills/get`, then read bytes with `resources/read`.
+
+Only skills already installed on disk are served. A skill installed for a harness is `skill://<harnessId>/<scope>/<name>/SKILL.md`, for example `skill://agents/user/demo-skill/SKILL.md`. Each file is listed with a `sha256:` digest and its size in bytes. skill-flow returns those bytes and does not run skill scripts. Catalog entries that have not been installed are not part of this listing. Search, audit, and install stay on the `sf_*` tools, and install still requires `confirm: true`.
+
 ### Agent ritual (MCP tools)
 
 | Tool | Purpose |

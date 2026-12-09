@@ -53,6 +53,12 @@ describe("HTTP /mcp", () => {
     expect(names).toContain("sf_search_skills");
     expect(names).toContain("sf_install_skill");
     expect(names).toContain("sf_status");
+    const caps = client.getServerCapabilities();
+    expect(caps?.resources).toBeDefined();
+    expect(caps?.extensions?.["io.modelcontextprotocol/skills"]).toEqual({
+      directoryRead: true,
+    });
+    expect(client.getInstructions()).toContain("skills/list");
     await client.close();
   });
 });

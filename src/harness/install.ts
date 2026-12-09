@@ -164,6 +164,8 @@ export async function uninstallSkill(opts: {
 export async function listInstalled(opts: {
   projectRoot?: string;
   scanAll?: boolean;
+  /** Expand `~` harness paths against this directory instead of the process home. */
+  home?: string;
 } = {}): Promise<
   Array<{
     name: string;
@@ -190,6 +192,7 @@ export async function listInstalled(opts: {
       try {
         const root = resolveHarnessSkillRoot(adapter, scope, {
           projectRoot: opts.projectRoot,
+          home: opts.home,
         });
         const names = await listSkillDirs(root);
         for (const name of names) {

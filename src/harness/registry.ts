@@ -151,16 +151,23 @@ async function exists(p: string): Promise<boolean> {
   }
 }
 
+function expandAt(p: string, home?: string): string {
+  if (!home) return expandHome(p);
+  if (p === "~") return home;
+  if (p.startsWith("~/") || p.startsWith("~\\")) return join(home, p.slice(2));
+  return p;
+}
+
 export function resolveHarnessSkillRoot(
   adapter: HarnessAdapter,
   scope: InstallScope,
-  opts: { projectRoot?: string; genericPath?: string } = {},
+  opts: { projectRoot?: string; genericPath?: string; home?: string } = {},
 ): string {
   if (adapter.id === "generic") {
     if (!opts.genericPath?.trim()) {
       throw new Error("generic harness requires --path / genericPath");
     }
-    return expandHome(opts.genericPath.trim());
+    return expandAt(opts.genericPath.trim(), opts.home);
   }
   if (adapter.installMode === "zip" || adapter.installMode === "unsupported") {
     throw new Error(
@@ -170,7 +177,7 @@ export function resolveHarnessSkillRoot(
   if (scope === "user") {
     const p = adapter.paths.user;
     if (!p) throw new Error(`harness ${adapter.id} has no user path`);
-    return expandHome(p);
+    return expandAt(p, opts.home);
   }
   const rel = adapter.projectRel ?? adapter.paths.project;
   if (!rel) throw new Error(`harness ${adapter.id} has no project path`);

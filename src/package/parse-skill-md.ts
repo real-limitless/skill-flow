@@ -19,22 +19,25 @@ export function validateSkillName(name: string): string[] {
   return warnings;
 }
 
-export function parseSkillMd(raw: string): ParsedSkillMd {
-  const warnings: string[] = [];
-  const text = raw.replace(/^\uFEFF/, "");
-  if (!text.startsWith("---")) {
-    throw new Error("SKILL.md must start with YAML frontmatter (---)");
-  }
-  const end = text.indexOf("\n---", 3);
-  if (end === -1) {
-    throw new Error("SKILL.md frontmatter closing --- not found");
-  }
-  const yamlBlock = text.slice(3, end).replace(/^\r?\n/, "");
-  const body = text.slice(end + 4).replace(/^\r?\n/, "");
+export interface SkillDocument {
+  /** YAML frontmatter as parsed, before SkillFrontmatter normalization. */
+  data: Record<string, unknown>;
+  body: string;
+  raw: string;
+  warnings: string[];
+}
 
-  let data: Record<string, unknown>;
+function asRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return value as Record<string, unknown>;
+}
+
+function parseFrontmatterYaml(
+  yamlBlock: string,
+  warnings: string[],
+): Record<string, unknown> {
   try {
-    data = (YAML.parse(yamlBlock) ?? {}) as Record<string, unknown>;
+    return asRecord(YAML.parse(yamlBlock) ?? {});
   } catch (err) {
     // Retry with description quoted if colon broke YAML
     try {
@@ -53,14 +56,40 @@ export function parseSkillMd(raw: string): ParsedSkillMd {
           return `description: ${JSON.stringify(t)}`;
         },
       );
-      data = (YAML.parse(fixed) ?? {}) as Record<string, unknown>;
+      const data = asRecord(YAML.parse(fixed) ?? {});
       warnings.push("frontmatter YAML required lenient parse (unquoted colon)");
+      return data;
     } catch {
       throw new Error(
         `SKILL.md frontmatter YAML parse failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }
+}
+
+/** Split SKILL.md and return the YAML mapping verbatim. */
+export function readSkillDocument(raw: string): SkillDocument {
+  const warnings: string[] = [];
+  const text = raw.replace(/^\uFEFF/, "");
+  if (!text.startsWith("---")) {
+    throw new Error("SKILL.md must start with YAML frontmatter (---)");
+  }
+  const end = text.indexOf("\n---", 3);
+  if (end === -1) {
+    throw new Error("SKILL.md frontmatter closing --- not found");
+  }
+  const yamlBlock = text.slice(3, end).replace(/^\r?\n/, "");
+  const body = text.slice(end + 4).replace(/^\r?\n/, "");
+  const data = parseFrontmatterYaml(yamlBlock, warnings);
+  return { data, body, raw: text, warnings };
+}
+
+export function parseSkillMd(raw: string): ParsedSkillMd {
+  const doc = readSkillDocument(raw);
+  const warnings = [...doc.warnings];
+  const data = doc.data;
+  const text = doc.raw;
+  const body = doc.body;
 
   const name = String(data.name ?? "").trim();
   const description = String(data.description ?? "").trim();
