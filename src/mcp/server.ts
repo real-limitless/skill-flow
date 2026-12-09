@@ -17,6 +17,11 @@ import { resolveSkillSource } from "../package/resolve-source.js";
 import type { InstallScope, InstallTarget } from "../types.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import {
+  registerInstalledSkills,
+  SKILL_SERVER_INSTRUCTIONS,
+  SKILLS_EXTENSION_ID,
+} from "./skills-over-mcp.js";
 
 const VERSION = "0.1.0";
 
@@ -39,13 +44,24 @@ function catalogLookup(catalogDir: string) {
 export function createSkillFlowServer(opts: {
   catalogDir?: string;
   projectRoot?: string;
+  /** Expand `~` skill roots here. Production uses the process home. */
+  home?: string;
 } = {}): Server {
   const catalogDir = opts.catalogDir ?? defaultCatalogDir();
   const proj = () => projectRoot(opts.projectRoot);
 
   const server = new Server(
     { name: "skill-flow", version: VERSION },
-    { capabilities: { tools: {} } },
+    {
+      capabilities: {
+        tools: {},
+        resources: {},
+        extensions: {
+          [SKILLS_EXTENSION_ID]: { directoryRead: true },
+        },
+      },
+      instructions: SKILL_SERVER_INSTRUCTIONS,
+    },
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -348,12 +364,18 @@ export function createSkillFlowServer(opts: {
     }
   });
 
+  registerInstalledSkills(server, {
+    projectRoot: opts.projectRoot,
+    home: opts.home,
+  });
+
   return server;
 }
 
 export async function runStdioServer(opts?: {
   catalogDir?: string;
   projectRoot?: string;
+  home?: string;
 }): Promise<void> {
   const server = createSkillFlowServer(opts);
   const transport = new StdioServerTransport();
